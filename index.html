@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#1e4d2b" />
+  
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vinland Attendance — College Tracker</title>
@@ -2148,5 +2150,12 @@
       return String(str).replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
   </script>
-</body>
+</body><script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+  
 </html>
