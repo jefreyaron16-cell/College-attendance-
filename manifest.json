@@ -1,0 +1,8 @@
+{
+  "name": "Vinland Attendance Tracker",
+  "short_name": "Attendance",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3ead8",
+  "theme_color": "#1e4d2b"
+}
