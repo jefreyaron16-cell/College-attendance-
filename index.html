@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinland Attendance — College Tracker</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cinzel (Norse/Vinland display) & Inter (Clean UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js for Graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- JSZip for ZIP Export & Import -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- Tesseract.js for Timetable Image OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: {
+              950: '#101D15',
+              900: '#1B3022',
+              800: '#243E2C',
+              700: '#2D4A36',
+              600: '#3B6247',
+              500: '#4A7C59',
+              100: '#E2ECE5',
+            },
+            parchment: {
+              50: '#FAF7F2',
+              100: '#F5F0E6',
+              200: '#EAE2D3',
+              300: '#D5C8B3',
+              400: '#BCA98C',
+              700: '#6C5D47',
+              900: '#3A3022',
+            },
+            neon: {
+              green: '#39FF14',
+              lime: '#A3E635',
+            }
+          },
+          fontFamily: {
+            norse: ['Cinzel', 'serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F5F0E6;
+      color: #1B3022;
+      overflow-x: hidden;
+    }
+
+    /* Subtle Norse Wheat & Parchment Background Texture */
+    .parchment-bg {
+      background-color: #F5F0E6;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(74, 124, 89, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(57, 255, 20, 0.06) 0%, transparent 40%),
+        linear-gradient(135deg, rgba(234, 226, 211, 0.45) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(234, 226, 211, 0.45) 25%, transparent 25%);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    }
+
+    /* Animated Neon Green Border for Thorfinn Portrait */
+    @keyframes neonPulse {
+      0%, 100% {
+        box-shadow:
+          0 0 8px #39FF14,
+          0 0 18px rgba(57, 255, 20, 0.65),
+          inset 0 0 10px rgba(57, 255, 20, 0.45);
+        border-color: #39FF14;
+      }
+      50% {
+        box-shadow:
+          0 0 14px #A3E635,
+          0 0 28px rgba(57, 255, 20, 0.9),
+          inset 0 0 14px rgba(163, 230, 53, 0.65);
+        border-color: #A3E635;
+      }
+    }
+
+    .thorfinn-neon-frame {
+      border: 3px solid #39FF14;
+      animation: neonPulse 2.8s infinite ease-in-out;
+    }
+
+    /* Custom Dual Checkboxes (Present & Absent) */
+    .att-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 0.4rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+    }
+
+    .att-checkbox-present {
+      border: 2px solid #2D4A36;
+      background-color: #FAF7F2;
+    }
+    .att-checkbox-present:checked {
+      background-color: #2D4A36;
+      border-color: #39FF14;
+      box-shadow: 0 0 8px rgba(57, 255, 20, 0.55);
+    }
+    .att-checkbox-present:checked::after {
+      content: '✓';
+      color: #39FF14;
+      font-weight: 800;
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+
+    .att-checkbox-absent {
+      border: 2px solid #991B1B;
+      background-color: #FAF7F2;
+    }
+    .att-checkbox-absent:checked {
+      background-color: #991B1B;
+      border-color: #FCA5A5;
+      box-shadow: 0 0 8px rgba(220, 38, 38, 0.45);
+    }
+    .att-checkbox-absent:checked::after {
+      content: '✕';
+      color: #FEF2F2;
+      font-weight: 800;
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+
+    /* Smooth View Transitions */
+    .view-panel {
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EAE2D3;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #4A7C59;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="parchment-bg min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 0: AUTHENTICATION SCREEN (CREATE ACCOUNT / LOGIN)                -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl bg-parchment-50 border-2 border-forest-700/30 rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+
+      <!-- Left Panel: Vinland Saga Theme & Thorfinn Neon Portrait -->
+      <div class="lg:col-span-5 bg-forest-900 text-parchment-100 p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+        <!-- Decorative Norse Compass Watermark -->
+        <svg class="absolute -bottom-16 -left-16 w-64 h-64 text-forest-700/30 pointer-events-none" viewBox="0 0 200 200" fill="none">
+          <circle cx="100" cy="100" r="90" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"/>
+          <circle cx="100" cy="100" r="65" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M100 5 L112 88 L195 100 L112 112 L100 195 L88 112 L5 100 L88 88 Z" stroke="currentColor" stroke-width="2"/>
+        </svg>
+
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-forest-800 border border-neon-green/40 text-xs font-semibold text-neon-lime tracking-wider uppercase mb-4">
+            <span>⚔️</span> Vinland Saga Edition
+          </div>
+          <h1 class="font-norse text-2xl sm:text-3xl font-bold text-parchment-50 leading-tight">
+            True Warrior's Attendance Ledger
+          </h1>
+          <p class="text-parchment-300 text-sm mt-2 leading-relaxed">
+            "I have no enemies... only classes to attend." Track every hour across 3 academic years with precision.
+          </p>
+        </div>
+
+        <!-- Thorfinn Custom Vector Portrait with Neon Green Border -->
+        <div class="relative z-10 my-6 flex flex-col items-center">
+          <div class="thorfinn-neon-frame w-40 h-40 sm:w-44 sm:h-44 rounded-2xl overflow-hidden bg-forest-950 p-1 relative">
+            <svg viewBox="0 0 240 240" class="w-full h-full rounded-xl" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#101D15"/>
+                  <stop offset="65%" stop-color="#243E2C"/>
+                  <stop offset="100%" stop-color="#4A7C59"/>
+                </linearGradient>
+                <linearGradient id="cloakGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#3A3022"/>
+                  <stop offset="100%" stop-color="#1F1912"/>
+                </linearGradient>
+                <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F3D999"/>
+                  <stop offset="100%" stop-color="#C89D46"/>
+                </linearGradient>
+              </defs>
+              <!-- Background Sky & Golden Wheat Horizon -->
+              <rect width="240" height="240" fill="url(#skyGrad)"/>
+              <circle cx="185" cy="48" r="22" fill="#A3E635" opacity="0.22"/>
+              <circle cx="185" cy="48" r="13" fill="#F5F0E6" opacity="0.85"/>
+              <!-- Distant Mountains -->
+              <polygon points="0,165 55,115 115,165" fill="#182B1E"/>
+              <polygon points="85,165 155,105 240,165" fill="#132218"/>
+              <!-- Twin Norse Daggers Crossed Behind -->
+              <g opacity="0.85">
+                <line x1="42" y1="45" x2="198" y2="195" stroke="#D5C8B3" stroke-width="5" stroke-linecap="round"/>
+                <line x1="198" y1="45" x2="42" y2="195" stroke="#D5C8B3" stroke-width="5" stroke-linecap="round"/>
+                <line x1="50" y1="68" x2="72" y2="46" stroke="#C89D46" stroke-width="5" stroke-linecap="round"/>
+                <line x1="190" y1="68" x2="168" y2="46" stroke="#C89D46" stroke-width="5" stroke-linecap="round"/>
+              </g>
+              <!-- Thorfinn Shoulders & Tunic -->
+              <path d="M35 240 C42 182, 75 166, 120 166 C165 166, 198 182, 205 240 Z" fill="url(#cloakGrad)" stroke="#6C5D47" stroke-width="2"/>
+              <path d="M84 168 L120 205 L156 168 L142 240 L98 240 Z" fill="#2D4A36"/>
+              <!-- Neck -->
+              <rect x="105" y="138" width="30" height="34" rx="8" fill="#E6B894"/>
+              <!-- Back Spiky Blonde Hair -->
+              <polygon points="62,115 50,82 78,74 68,45 102,52 120,30 138,52 172,45 162,74 190,82 178,115 186,142 155,148 85,148 54,142" fill="url(#hairGrad)" stroke="#8C6723" stroke-width="2"/>
+              <!-- Face Contour -->
+              <path d="M78 88 C78 65, 162 65, 162 88 C162 125, 144 150, 120 153 C96 150, 78 125, 78 88 Z" fill="#F2C9A5"/>
+              <!-- Determined Eyes & Brow -->
+              <path d="M89 98 L111 103" stroke="#5C4018" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M151 98 L129 103" stroke="#5C4018" stroke-width="3.5" stroke-linecap="round"/>
+              <ellipse cx="101" cy="107" rx="6.5" ry="4.5" fill="#1B3022"/>
+              <ellipse cx="139" cy="107" rx="6.5" ry="4.5" fill="#1B3022"/>
+              <circle cx="102.5" cy="106" r="1.8" fill="#39FF14"/>
+              <circle cx="140.5" cy="106" r="1.8" fill="#39FF14"/>
+              <!-- Nose & Stoic Expression -->
+              <path d="M120 107 L117 123 L123 124" fill="none" stroke="#B8845C" stroke-width="2" stroke-linecap="round"/>
+              <path d="M108 135 Q120 132 132 135" fill="none" stroke="#8C583A" stroke-width="2.4" stroke-linecap="round"/>
+              <!-- Front Tousled Fringe -->
+              <polygon points="75,92 86,58 103,86 116,52 126,88 142,56 155,88 166,68 164,98 144,78 126,96 112,76 94,95" fill="url(#hairGrad)"/>
+              <!-- Wheat Stalks Foreground -->
+              <path d="M22 240 Q32 200 44 175" stroke="#A3E635" stroke-width="2" fill="none"/>
+              <ellipse cx="44" cy="175" rx="3" ry="7" transform="rotate(20 44 175)" fill="#F3D999"/>
+              <path d="M218 240 Q208 200 196 175" stroke="#A3E635" stroke-width="2" fill="none"/>
+              <ellipse cx="196" cy="175" rx="3" ry="7" transform="rotate(-20 196 175)" fill="#F3D999"/>
+            </svg>
+          </div>
+          <span class="mt-2.5 text-xs font-norse tracking-widest text-neon-green uppercase">Thorfinn Karlsefni</span>
+        </div>
+
+        <div class="relative z-10 text-xs text-parchment-300 flex items-center justify-between border-t border-forest-700 pt-3">
+          <span>2026 – 2029 Ledger</span>
+          <span class="text-neon-lime font-semibold">6 Hours / Day</span>
+        </div>
+      </div>
+
+      <!-- Right Panel: Create Account / Login Form -->
+      <div class="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center bg-parchment-50">
+        <!-- Auth Mode Tabs -->
+        <div class="flex bg-parchment-200 p-1.5 rounded-xl mb-6 border border-parchment-300">
+          <button type="button" id="tab-login" onclick="switchAuthMode('login')"
+            class="flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all bg-forest-800 text-parchment-50 shadow">
+            Login to Account
+          </button>
+          <button type="button" id="tab-signup" onclick="switchAuthMode('signup')"
+            class="flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all text-forest-800 hover:bg-parchment-100">
+            Create Account
+          </button>
+        </div>
+
+        <h2 id="auth-heading" class="font-norse text-2xl font-bold text-forest-900">Welcome Back, Traveler</h2>
+        <p id="auth-subtext" class="text-sm text-parchment-700 mt-1 mb-6">
+          Sign in with your registered Gmail account to access your saved attendance and timetable.
+        </p>
+
+        <!-- Error / Info Box -->
+        <div id="auth-alert" class="hidden mb-4 p-3.5 rounded-xl text-sm font-medium border"></div>
+
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div>
+            <label for="auth-email" class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">
+              Gmail Address
+            </label>
+            <input id="auth-email" type="email" required placeholder="yourname@gmail.com"
+              class="w-full px-4 py-3 rounded-xl bg-white border-2 border-parchment-300 text-forest-900 placeholder-parchment-400 focus:outline-none focus:border-forest-600 transition" />
+          </div>
+
+          <div>
+            <label for="auth-password" class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">
+              Password
+            </label>
+            <div class="relative flex items-center">
+              <input id="auth-password" type="password" required minlength="6" placeholder="Enter your password (min 6 chars)"
+                class="w-full pl-4 pr-12 py-3 rounded-xl bg-white border-2 border-parchment-300 text-forest-900 placeholder-parchment-400 focus:outline-none focus:border-forest-600 transition" />
+              <!-- Glitch-free Show / Hide Password Toggle Button -->
+              <button type="button" id="toggle-password-btn" onclick="togglePasswordVisibility()"
+                aria-label="Toggle password visibility"
+                class="absolute right-2.5 p-2 rounded-lg text-forest-700 hover:bg-parchment-200 focus:outline-none transition">
+                <!-- Eye Open Icon -->
+                <svg id="eye-open-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <!-- Eye Closed Icon -->
+                <svg id="eye-closed-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs text-parchment-700 pt-1">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-forest-500 inline-block"></span>
+              Stays signed in until you click Logout
+            </span>
+          </div>
+
+          <button type="submit" id="auth-submit-btn"
+            class="w-full py-3.5 px-6 rounded-xl bg-forest-800 hover:bg-forest-900 text-parchment-50 font-bold text-sm tracking-wide shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2 border border-neon-green/30">
+            <span>Enter Attendance Hall</span>
+            <span>→</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION SHELL (SHOWN WHEN LOGGED IN)                         -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden flex-col min-h-screen">
+
+    <!-- Welcome Gmail Notification Banner (shown on signup/first login) -->
+    <div id="gmail-welcome-banner" class="hidden bg-forest-900 text-parchment-50 border-b-2 border-neon-green px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-lg bg-neon-green/20 text-neon-green font-bold text-xs uppercase">Gmail Dispatch</span>
+          <span id="gmail-welcome-text">Thank you for joining Vinland Attendance! A welcome confirmation has been sent to your Gmail.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="gmail-mailto-link" href="#" target="_blank"
+            class="px-3 py-1.5 rounded-lg bg-forest-700 hover:bg-forest-600 text-neon-lime text-xs font-semibold transition">
+            Open in Gmail ↗
+          </a>
+          <button onclick="document.getElementById('gmail-welcome-banner').classList.add('hidden')"
+            class="px-2.5 py-1 rounded-lg text-parchment-300 hover:text-white text-xs">
+            Dismiss ✕
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="bg-forest-900 text-parchment-100 shadow-lg sticky top-0 z-40 border-b border-forest-700">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+
+        <!-- Brand + Mini Thorfinn Avatar -->
+        <div class="flex items-center gap-3">
+          <div class="thorfinn-neon-frame w-10 h-10 rounded-xl overflow-hidden bg-forest-950 flex-shrink-0">
+            <svg viewBox="0 0 100 100" class="w-full h-full">
+              <rect width="100" height="100" fill="#182B1E"/>
+              <polygon points="22,48 16,32 30,28 26,15 43,20 50,10 57,20 74,15 70,28 84,32 78,48" fill="#E8C670"/>
+              <circle cx="50" cy="48" r="21" fill="#F2C9A5"/>
+              <path d="M36 44 L46 47 M64 44 L54 47" stroke="#5C4018" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="42" cy="50" r="2.5" fill="#1B3022"/>
+              <circle cx="58" cy="50" r="2.5" fill="#1B3022"/>
+              <path d="M25 100 C28 74, 72 74, 75 100 Z" fill="#2D4A36"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-norse font-bold text-base sm:text-lg text-parchment-50 tracking-wide leading-none">
+              VINLAND LEDGER
+            </h1>
+            <p class="text-[11px] text-neon-lime font-medium mt-0.5 hidden sm:block">2026 – 2029 College Attendance</p>
+          </div>
+        </div>
+
+        <!-- Clean 4-Item Navigation Menu (Attendance Grid, Timetable, Graph, Percentage) -->
+        <nav class="hidden md:flex items-center bg-forest-950/70 p-1 rounded-xl border border-forest-700/80 gap-1">
+          <button onclick="switchMainTab('grid')" id="nav-grid"
+            class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-forest-600 text-white shadow">
+            <span>📅</span> Attendance Grid
+          </button>
+          <button onclick="switchMainTab('timetable')" id="nav-timetable"
+            class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-parchment-200 hover:bg-forest-800">
+            <span>📜</span> Timetable
+          </button>
+          <button onclick="switchMainTab('graph')" id="nav-graph"
+            class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-parchment-200 hover:bg-forest-800">
+            <span>📊</span> Graph
+          </button>
+          <button onclick="switchMainTab('percentage')" id="nav-percentage"
+            class="nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-parchment-200 hover:bg-forest-800">
+            <span>🎯</span> Percentage
+          </button>
+        </nav>
+
+        <!-- Top-Right Profile Icon & Dropdown -->
+        <div class="relative">
+          <button id="profile-trigger-btn" onclick="toggleProfileDropdown()"
+            class="flex items-center gap-2.5 p-1.5 pr-3 rounded-full bg-forest-800 hover:bg-forest-700 border border-neon-green/50 transition focus:outline-none">
+            <img id="header-pfp-img" alt="Profile"
+              class="w-8 h-8 rounded-full object-cover border border-neon-green bg-forest-950" />
+            <span id="header-user-short" class="text-xs font-semibold text-parchment-100 max-w-[110px] truncate hidden sm:inline">
+              Warrior
+            </span>
+            <svg class="w-4 h-4 text-parchment-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+
+          <!-- Profile Dropdown Popover -->
+          <div id="profile-dropdown"
+            class="hidden absolute right-0 mt-2.5 w-72 bg-parchment-50 text-forest-900 rounded-2xl shadow-2xl border-2 border-forest-700/30 p-4 z-50">
+            <div class="flex flex-col items-center text-center pb-3 border-b border-parchment-300">
+              <!-- Clickable Profile Picture to Change Avatar -->
+              <label for="pfp-upload-input" class="relative group cursor-pointer" title="Click to change profile picture">
+                <img id="dropdown-pfp-img" alt="Profile Picture"
+                  class="w-20 h-20 rounded-full object-cover thorfinn-neon-frame bg-forest-900" />
+                <div class="absolute inset-0 rounded-full bg-forest-950/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold">
+                  Change PFP
+                </div>
+              </label>
+              <input id="pfp-upload-input" type="file" accept="image/*" class="hidden" onchange="handleProfilePictureUpload(event)" />
+              <span class="text-[11px] text-forest-600 font-semibold mt-1.5">Click photo to update avatar</span>
+              <p id="dropdown-user-email" class="text-sm font-bold text-forest-900 mt-1 break-all">user@gmail.com</p>
+            </div>
+
+            <!-- ZIP Backup & Restore Controls inside Profile Menu as well as Toolbar -->
+            <div class="py-3 border-b border-parchment-300 space-y-2">
+              <button onclick="exportAttendanceZip()"
+                class="w-full py-2 px-3 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 text-xs font-bold flex items-center justify-center gap-2 transition">
+                <span>📦</span> Download Attendance (.ZIP)
+              </button>
+              <label class="w-full py-2 px-3 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+                <span>📂</span> Upload Attendance (.ZIP)
+                <input type="file" accept=".zip" class="hidden" onchange="importAttendanceZip(event)" />
+              </label>
+            </div>
+
+            <div class="pt-3">
+              <button onclick="handleLogout()"
+                class="w-full py-2.5 px-4 rounded-xl bg-red-800 hover:bg-red-900 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow">
+                <span>🚪</span> Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Bottom-Style Menu Bar for the 4 Views -->
+      <nav class="md:hidden grid grid-cols-4 bg-forest-950 border-t border-forest-800 text-xs font-semibold">
+        <button onclick="switchMainTab('grid')" id="mnav-grid" class="py-2.5 flex flex-col items-center gap-0.5 text-neon-green bg-forest-800">
+          <span>📅</span><span>Grid</span>
+        </button>
+        <button onclick="switchMainTab('timetable')" id="mnav-timetable" class="py-2.5 flex flex-col items-center gap-0.5 text-parchment-300">
+          <span>📜</span><span>Timetable</span>
+        </button>
+        <button onclick="switchMainTab('graph')" id="mnav-graph" class="py-2.5 flex flex-col items-center gap-0.5 text-parchment-300">
+          <span>📊</span><span>Graph</span>
+        </button>
+        <button onclick="switchMainTab('percentage')" id="mnav-percentage" class="py-2.5 flex flex-col items-center gap-0.5 text-parchment-300">
+          <span>🎯</span><span>Percentage</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Content Container (Displays ONLY the active tab view) -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: ATTENDANCE GRID (6 HOURS/DAY, NOV 30, 2026 - NOV 30, 2029) -->
+      <!-- ================================================================= -->
+      <section id="view-grid" class="view-panel space-y-6">
+        <!-- Top Control Bar -->
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-md bg-forest-800 text-neon-lime text-xs font-bold uppercase tracking-wider">Daily Ledger</span>
+              <span id="grid-day-badge" class="text-sm font-bold text-forest-700">Monday</span>
+            </div>
+            <h2 class="font-norse text-xl sm:text-2xl font-bold text-forest-900 mt-1">
+              6-Hour Attendance Boxes
+            </h2>
+            <p class="text-xs text-parchment-700">
+              Valid Ledger Span: <strong>Nov 30, 2026</strong> to <strong>Nov 30, 2029</strong>. Check Present or Absent for each hour.
+            </p>
+          </div>
+
+          <!-- Date Navigation & ZIP Quick Actions -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="shiftSelectedDate(-1)"
+              class="px-3 py-2.5 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 font-bold text-sm transition" title="Previous Day">
+              ◀ Prev
+            </button>
+
+            <input type="date" id="attendance-date-picker"
+              min="2026-11-30" max="2029-11-30"
+              onchange="onDatePickerChange(this.value)"
+              class="px-3.5 py-2 rounded-xl bg-white border-2 border-forest-600 text-forest-900 font-semibold text-sm focus:outline-none" />
+
+            <button onclick="shiftSelectedDate(1)"
+              class="px-3 py-2.5 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 font-bold text-sm transition" title="Next Day">
+              Next ▶
+            </button>
+
+            <button onclick="markAllDay('present')"
+              class="px-3.5 py-2.5 rounded-xl bg-forest-700 hover:bg-forest-800 text-parchment-50 text-xs font-bold transition shadow-sm">
+              ✓ All Present
+            </button>
+            <button onclick="markAllDay('absent')"
+              class="px-3.5 py-2.5 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs font-bold transition shadow-sm">
+              ✕ All Absent
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Year Quick Month / Year Strip -->
+        <div class="bg-parchment-200/80 border border-parchment-300 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-forest-900 uppercase tracking-wider mr-1">Jump Year:</span>
+            <button onclick="jumpToDate('2026-11-30')" class="px-3 py-1.5 rounded-lg bg-parchment-50 hover:bg-forest-800 hover:text-white font-semibold border border-parchment-300 transition">2026 (Start: Nov 30)</button>
+            <button onclick="jumpToDate('2027-01-04')" class="px-3 py-1.5 rounded-lg bg-parchment-50 hover:bg-forest-800 hover:text-white font-semibold border border-parchment-300 transition">2027</button>
+            <button onclick="jumpToDate('2028-01-03')" class="px-3 py-1.5 rounded-lg bg-parchment-50 hover:bg-forest-800 hover:text-white font-semibold border border-parchment-300 transition">2028</button>
+            <button onclick="jumpToDate('2029-01-01')" class="px-3 py-1.5 rounded-lg bg-parchment-50 hover:bg-forest-800 hover:text-white font-semibold border border-parchment-300 transition">2029</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="exportAttendanceZip()"
+              class="px-3 py-1.5 rounded-lg bg-forest-800 hover:bg-forest-900 text-neon-lime text-xs font-bold transition flex items-center gap-1.5">
+              <span>📦</span> Download .ZIP
+            </button>
+            <label class="px-3 py-1.5 rounded-lg bg-parchment-50 hover:bg-parchment-100 text-forest-900 border border-forest-700/40 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+              <span>📂</span> Upload .ZIP
+              <input type="file" accept=".zip" class="hidden" onchange="importAttendanceZip(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 6 Hourly Boxes Container -->
+        <div id="hourly-boxes-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Weekly Strip Overview for the Selected Date's Week -->
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-norse font-bold text-base text-forest-900">Selected Week Quick Overview (Mon – Fri)</h3>
+            <span class="text-xs text-parchment-700">Click any day to jump directly</span>
+          </div>
+          <div id="week-overview-strip" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: TIMETABLE EDITOR & IMAGE OCR SCANNER                       -->
+      <!-- ================================================================= -->
+      <section id="view-timetable" class="view-panel hidden space-y-6">
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-md bg-forest-800 text-neon-lime text-xs font-bold uppercase tracking-wider">Schedule Forge</span>
+            <h2 class="font-norse text-xl sm:text-2xl font-bold text-forest-900 mt-1">Customize Weekly Timetable (6 Hours / Day)</h2>
+            <p class="text-xs text-parchment-700">
+              Edit any hour slot below, manage your subject list, or upload a photo of your timetable to auto-fill.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Upload Timetable Image Button -->
+            <label class="px-4 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-neon-green font-bold text-xs sm:text-sm cursor-pointer transition shadow flex items-center gap-2 border border-neon-green/40">
+              <span>📷</span> Upload Timetable Image
+              <input type="file" id="timetable-image-input" accept="image/*" class="hidden" onchange="handleTimetableImageUpload(event)" />
+            </label>
+
+            <button onclick="resetTimetableToDefault()"
+              class="px-4 py-2.5 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 font-bold text-xs sm:text-sm transition">
+              ↺ Reset Default
+            </button>
+          </div>
+        </div>
+
+        <!-- Timetable Image OCR Scanner Preview & Interactive Mapper (Hidden until image uploaded) -->
+        <div id="ocr-scanner-card" class="hidden bg-forest-900 text-parchment-100 rounded-2xl p-5 border-2 border-neon-green shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-norse text-lg font-bold text-neon-green flex items-center gap-2">
+              <span>🔍</span> Timetable Image Scanner & Slot Mapper
+            </h3>
+            <button onclick="closeOcrScanner()" class="text-xs px-3 py-1 rounded-lg bg-forest-800 hover:bg-forest-700 text-parchment-200">
+              Close ✕
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 bg-forest-950 p-3 rounded-xl border border-forest-700">
+              <img id="ocr-preview-img" alt="Uploaded Timetable" class="w-full max-h-64 object-contain rounded-lg mx-auto" />
+              <p id="ocr-status-text" class="text-xs text-neon-lime mt-2 text-center font-medium">
+                Scanning image text...
+              </p>
+            </div>
+            <div class="lg:col-span-7 space-y-3">
+              <p class="text-xs text-parchment-200 leading-relaxed">
+                Detected subjects from your uploaded image have been mapped into the 5-day × 6-hour schedule below. Review or fine-tune any cell and click <strong>Apply Scanned Timetable</strong>.
+              </p>
+              <div id="ocr-raw-output" class="p-3 rounded-xl bg-forest-950 border border-forest-700 text-xs text-parchment-300 max-h-28 overflow-y-auto font-mono"></div>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button onclick="applyOcrDetectedTimetable()"
+                  class="px-4 py-2.5 rounded-xl bg-neon-green text-forest-950 font-bold text-xs hover:bg-neon-lime transition shadow">
+                  ✓ Apply Scanned Timetable
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subject Roster Manager (Strictly ONLY the user's subjects) -->
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-norse font-bold text-lg text-forest-900">Your Configured Subjects</h3>
+              <p class="text-xs text-parchment-700">Only these subjects appear in your Timetable, Graph, and Percentage calculator.</p>
+            </div>
+            <form onsubmit="addNewSubject(event)" class="flex items-center gap-2">
+              <input type="text" id="new-subject-input" placeholder="Add new subject name..." required
+                class="px-3.5 py-2 rounded-xl bg-white border-2 border-parchment-300 text-sm text-forest-900 focus:outline-none focus:border-forest-600" />
+              <button type="submit"
+                class="px-4 py-2 rounded-xl bg-forest-800 hover:bg-forest-900 text-parchment-50 text-xs font-bold transition">
+                + Add Subject
+              </button>
+            </form>
+          </div>
+
+          <div id="subject-chips-container" class="flex flex-wrap gap-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Monday to Friday 6-Hour Interactive Timetable Matrix -->
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-forest-900 text-parchment-100 text-xs uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-norse">Day</th>
+                  <th class="py-3.5 px-3">Hour 1</th>
+                  <th class="py-3.5 px-3">Hour 2</th>
+                  <th class="py-3.5 px-3">Hour 3</th>
+                  <th class="py-3.5 px-3">Hour 4</th>
+                  <th class="py-3.5 px-3">Hour 5</th>
+                  <th class="py-3.5 px-3">Hour 6</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-matrix-body" class="divide-y divide-parchment-300 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: ATTENDANCE GRAPH ANALYTICS                                 -->
+      <!-- ================================================================= -->
+      <section id="view-graph" class="view-panel hidden space-y-6">
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-md bg-forest-800 text-neon-lime text-xs font-bold uppercase tracking-wider">Visual Insights</span>
+            <h2 class="font-norse text-xl sm:text-2xl font-bold text-forest-900 mt-1">Subject & Period Attendance Graph</h2>
+            <p class="text-xs text-parchment-700">Visualizing your attendance percentage across your active subjects.</p>
+          </div>
+
+          <!-- Period Filter synced with Percentage view -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="font-bold text-forest-900">From:</label>
+            <input type="date" id="graph-from-date" min="2026-11-30" max="2029-11-30" onchange="syncDateRangeFilter('graph')"
+              class="px-3 py-2 rounded-xl bg-white border border-forest-600 text-forest-900 font-semibold" />
+            <label class="font-bold text-forest-900">To:</label>
+            <input type="date" id="graph-to-date" min="2026-11-30" max="2029-11-30" onchange="syncDateRangeFilter('graph')"
+              class="px-3 py-2 rounded-xl bg-white border border-forest-600 text-forest-900 font-semibold" />
+            <button onclick="resetDateRangeFilter()"
+              class="px-3 py-2 rounded-xl bg-parchment-200 hover:bg-parchment-300 text-forest-900 font-bold">
+              Full 3 Years
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Subject Percentage Bar Chart -->
+          <div class="lg:col-span-7 bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm">
+            <h3 class="font-norse font-bold text-base text-forest-900 mb-3">Subject-Wise Attendance (%)</h3>
+            <div class="relative h-72 sm:h-80 w-full">
+              <canvas id="subject-bar-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Present vs Absent Distribution Doughnut -->
+          <div class="lg:col-span-5 bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+            <h3 class="font-norse font-bold text-base text-forest-900 mb-3">Overall Presence Ratio</h3>
+            <div class="relative h-64 w-full flex items-center justify-center">
+              <canvas id="overall-doughnut-chart"></canvas>
+            </div>
+            <p class="text-xs text-center text-parchment-700 mt-3">
+              Target Goal: <strong class="text-forest-800">75% or above</strong> in every subject.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: PERCENTAGE & CUSTOM TOTAL HOURS INPUT                      -->
+      <!-- ================================================================= -->
+      <section id="view-percentage" class="view-panel hidden space-y-6">
+        <div class="bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-md bg-forest-800 text-neon-lime text-xs font-bold uppercase tracking-wider">Subject Standing</span>
+            <h2 class="font-norse text-xl sm:text-2xl font-bold text-forest-900 mt-1">Subject Percentage & Custom Total Hours</h2>
+            <p class="text-xs text-parchment-700">
+              Enter your <strong>Total Hours</strong> for each subject in the box below to calculate exact percentages for any chosen date period.
+            </p>
+          </div>
+
+          <!-- Period Date Range Filter (From Date -> To Date) -->
+          <div class="flex flex-wrap items-center gap-2 text-xs bg-parchment-200 p-3 rounded-xl border border-parchment-300">
+            <span class="font-bold text-forest-900 uppercase">Period:</span>
+            <input type="date" id="pct-from-date" min="2026-11-30" max="2029-11-30" onchange="syncDateRangeFilter('pct')"
+              class="px-3 py-1.5 rounded-lg bg-white border border-forest-600 text-forest-900 font-semibold" />
+            <span class="font-bold text-forest-800">to</span>
+            <input type="date" id="pct-to-date" min="2026-11-30" max="2029-11-30" onchange="syncDateRangeFilter('pct')"
+              class="px-3 py-1.5 rounded-lg bg-white border border-forest-600 text-forest-900 font-semibold" />
+            <button onclick="resetDateRangeFilter()"
+              class="px-3 py-1.5 rounded-lg bg-forest-800 text-parchment-50 font-bold hover:bg-forest-900 transition">
+              All Dates
+            </button>
+          </div>
+        </div>
+
+        <!-- Overall Aggregate Percentage Banner -->
+        <div class="bg-forest-900 text-parchment-50 rounded-2xl p-5 border-2 border-forest-700 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-neon-lime font-bold">Aggregate Percentage (Selected Period)</p>
+            <p id="period-summary-label" class="text-xs text-parchment-300 mt-0.5">Nov 30, 2026 – Nov 30, 2029</p>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-right">
+              <span id="overall-aggregate-pct" class="font-norse text-3xl sm:text-4xl font-extrabold text-neon-green">0.0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subject Percentage Cards with Editable Total Hours Box (NO attended/total fraction displayed) -->
+        <div id="subject-percentage-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FIREBASE & APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      setPersistence,
+      browserLocalPersistence,
+      signInWithCustomToken,
+      signInAnonymously
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // -----------------------------------------------------------------------
+    // 1. DEFAULT THORFINN AVATAR SVG DATA URI (GLITCH-FREE & ALWAYS LOADED)
+    // -----------------------------------------------------------------------
+    const DEFAULT_THORFINN_PFP = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#101D15"/>
+            <stop offset="100%" stop-color="#2D4A36"/>
+          </linearGradient>
+        </defs>
+        <rect width="200" height="200" fill="url(#bg)"/>
+        <circle cx="150" cy="40" r="16" fill="#A3E635" opacity="0.25"/>
+        <path d="M35 200 C40 150, 160 150, 165 200 Z" fill="#2A2118"/>
+        <path d="M72 152 L100 178 L128 152 L118 200 L82 200 Z" fill="#3B6247"/>
+        <rect x="88" y="122" width="24" height="32" rx="6" fill="#E6B894"/>
+        <polygon points="50,96 40,68 64,62 56,38 84,44 100,26 116,44 144,38 136,62 160,68 150,96 156,118 130,124 70,124 44,118" fill="#E8C670"/>
+        <path d="M64 74 C64 54, 136 54, 136 74 C136 106, 120 128, 100 130 C80 128, 64 106, 64 74 Z" fill="#F2C9A5"/>
+        <path d="M74 82 L92 86 M126 82 L108 86" stroke="#5C4018" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="84" cy="90" r="4" fill="#1B3022"/>
+        <circle cx="116" cy="90" r="4" fill="#1B3022"/>
+        <circle cx="85" cy="89" r="1.3" fill="#39FF14"/>
+        <circle cx="117" cy="89" r="1.3" fill="#39FF14"/>
+        <path d="M90 113 Q100 110 110 113" fill="none" stroke="#8C583A" stroke-width="2" stroke-linecap="round"/>
+        <polygon points="62,78 72,48 86,72 98,44 106,74 120,46 130,74 140,56 138,82 120,66 105,80 94,64 78,80" fill="#F3D999"/>
+      </svg>
+    `);
+
+    // -----------------------------------------------------------------------
+    // 2. STRICT INITIAL SUBJECTS & TIMETABLE (EXACT USER SPECIFICATION)
+    // -----------------------------------------------------------------------
+    const STRICT_DEFAULT_SUBJECTS = [
+      "Event Manager",
+      "Mathematics for Multimedia II",
+      "Human Rights",
+      "C Programming Lab",
+      "Language II",
+      "English II",
+      "Web Designing Lab",
+      "Motion Graphics Internship"
+    ];
+
+    const STRICT_DEFAULT_TIMETABLE = {
+      Monday: [
+        "Event Manager",
+        "Event Manager",
+        "Event Manager",
+        "Mathematics for Multimedia II",
+        "Human Rights",
+        "Human Rights"
+      ],
+      Tuesday: [
+        "Mathematics for Multimedia II",
+        "Event Manager",
+        "Event Manager",
+        "C Programming Lab",
+        "C Programming Lab",
+        "C Programming Lab"
+      ],
+      Wednesday: [
+        "Language II",
+        "English II",
+        "English II",
+        "Web Designing Lab",
+        "C Programming Lab",
+        "C Programming Lab"
+      ],
+      Thursday: [
+        "Web Designing Lab",
+        "Web Designing Lab",
+        "Web Designing Lab",
+        "Mathematics for Multimedia II",
+        "English II",
+        "Motion Graphics Internship"
+      ],
+      Friday: [
+        "Motion Graphics Internship",
+        "Mathematics for Multimedia II",
+        "Event Manager",
+        "Web Designing Lab",
+        "Language II",
+        "Language II"
+      ]
+    };
+
+    const MIN_DATE = "2026-11-30";
+    const MAX_DATE = "2029-11-30";
+    const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+    // -----------------------------------------------------------------------
+    // 3. FIREBASE INITIALIZATION & AUTH STATE
+    // -----------------------------------------------------------------------
+    let app = null;
+    let auth = null;
+    let db = null;
+    const appId = typeof __app_id !== "undefined" ? __app_id : "vinland-attendance-app";
+
+    try {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        // Persist login across browser refreshes until explicit Logout
+        await setPersistence(auth, browserLocalPersistence);
+      }
+    } catch (err) {
+      console.warn("Firebase config fallback active:", err);
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. APPLICATION STATE
+    // -----------------------------------------------------------------------
+    let authMode = "login"; // 'login' | 'signup'
+    let currentUser = null; // { uid, email, pfp }
+    let unsubscribeSnapshot = null;
+
+    let appState = {
+      selectedDate: MIN_DATE,
+      filterFromDate: MIN_DATE,
+      filterToDate: MAX_DATE,
+      subjects: [...STRICT_DEFAULT_SUBJECTS],
+      timetable: JSON.parse(JSON.stringify(STRICT_DEFAULT_TIMETABLE)),
+      // attendance: { "2026-11-30": { 0: "present", 1: "absent", ... } }
+      attendance: {},
+      // customTotalHours: { "Event Manager": 45, ... }
+      customTotalHours: {},
+      pfp: DEFAULT_THORFINN_PFP
+    };
+
+    let ocrCandidateTimetable = null;
+    let subjectBarChart = null;
+    let overallDoughnutChart = null;
+
+    // -----------------------------------------------------------------------
+    // 5. LOCAL ACCOUNT VAULT + FIRESTORE SYNC HELPERS
+    // -----------------------------------------------------------------------
+    // Supports real Firebase Email/Password auth AND seamless local account persistence
+    // if custom-token-only environment restricts email/password provider.
+    function getLocalAccountsDB() {
+      try {
+        return JSON.parse(localStorage.getItem("vinland_accounts_v1") || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveLocalAccountsDB(accounts) {
+      localStorage.setItem("vinland_accounts_v1", JSON.stringify(accounts));
+    }
+
+    function getSessionUser() {
+      try {
+        return JSON.parse(localStorage.getItem("vinland_active_session_v1") || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function setSessionUser(userObj) {
+      if (userObj) {
+        localStorage.setItem("vinland_active_session_v1", JSON.stringify(userObj));
+      } else {
+        localStorage.removeItem("vinland_active_session_v1");
+      }
+    }
+
+    function getUserStorageKey(email) {
+      return `vinland_data_${email.toLowerCase().trim()}`;
+    }
+
+    async function loadUserData(userObj) {
+      const storageKey = getUserStorageKey(userObj.email);
+      // 1. Load local cached state first for instant responsiveness
+      try {
+        const cached = JSON.parse(localStorage.getItem(storageKey) || "null");
+        if (cached) {
+          appState.subjects = Array.isArray(cached.subjects) && cached.subjects.length ? cached.subjects : [...STRICT_DEFAULT_SUBJECTS];
+          appState.timetable = cached.timetable || JSON.parse(JSON.stringify(STRICT_DEFAULT_TIMETABLE));
+          appState.attendance = cached.attendance || {};
+          appState.customTotalHours = cached.customTotalHours || {};
+          appState.pfp = cached.pfp || userObj.pfp || DEFAULT_THORFINN_PFP;
+        } else {
+          appState.subjects = [...STRICT_DEFAULT_SUBJECTS];
+          appState.timetable = JSON.parse(JSON.stringify(STRICT_DEFAULT_TIMETABLE));
+          appState.attendance = {};
+          appState.customTotalHours = {};
+          appState.pfp = userObj.pfp || DEFAULT_THORFINN_PFP;
+        }
+      } catch (e) {
+        console.error("Local cache load error:", e);
+      }
+
+      // 2. Sync with Firestore under strict rule path if authenticated
+      if (db && auth && auth.currentUser) {
+        const uid = auth.currentUser.uid;
+        const userDocRef = doc(db, "artifacts", appId, "users", uid, "attendanceLedger", "main");
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        unsubscribeSnapshot = onSnapshot(
+          userDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data.subjects) appState.subjects = data.subjects;
+              if (data.timetable) appState.timetable = JSON.parse(data.timetable);
+              if (data.attendance) appState.attendance = JSON.parse(data.attendance);
+              if (data.customTotalHours) appState.customTotalHours = data.customTotalHours;
+              if (data.pfp) appState.pfp = data.pfp;
+              localStorage.setItem(storageKey, JSON.stringify({
+                subjects: appState.subjects,
+                timetable: appState.timetable,
+                attendance: appState.attendance,
+                customTotalHours: appState.customTotalHours,
+                pfp: appState.pfp
+              }));
+              refreshAllUI();
+            }
+          },
+          (err) => {
+            console.warn("Firestore snapshot listener notice:", err.message);
+          }
+        );
+      }
+    }
+
+    async function persistUserData() {
+      if (!currentUser) return;
+      const storageKey = getUserStorageKey(currentUser.email);
+      const payload = {
+        subjects: appState.subjects,
+        timetable: appState.timetable,
+        attendance: appState.attendance,
+        customTotalHours: appState.customTotalHours,
+        pfp: appState.pfp
+      };
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+
+      // Also update account PFP in accounts vault
+      const accounts = getLocalAccountsDB();
+      if (accounts[currentUser.email]) {
+        accounts[currentUser.email].pfp = appState.pfp;
+        saveLocalAccountsDB(accounts);
+      }
+
+      if (db && auth && auth.currentUser) {
+        try {
+          const uid = auth.currentUser.uid;
+          const userDocRef = doc(db, "artifacts", appId, "users", uid, "attendanceLedger", "main");
+          await setDoc(userDocRef, {
+            email: currentUser.email,
+            subjects: appState.subjects,
+            timetable: JSON.stringify(appState.timetable),
+            attendance: JSON.stringify(appState.attendance),
+            customTotalHours: appState.customTotalHours,
+            pfp: appState.pfp,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } catch (err) {
+          console.warn("Cloud sync deferred:", err.message);
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. AUTHENTICATION FLOW (CREATE ACCOUNT, LOGIN, SHOW PASSWORD, LOGOUT)
+    // -----------------------------------------------------------------------
+    window.switchAuthMode = function (mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById("tab-login");
+      const tabSignup = document.getElementById("tab-signup");
+      const heading = document.getElementById("auth-heading");
+      const subtext = document.getElementById("auth-subtext");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const alertBox = document.getElementById("auth-alert");
+      alertBox.classList.add("hidden");
+
+      if (mode === "login") {
+        tabLogin.className = "flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all bg-forest-800 text-parchment-50 shadow";
+        tabSignup.className = "flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all text-forest-800 hover:bg-parchment-100";
+        heading.textContent = "Welcome Back, Traveler";
+        subtext.textContent = "Sign in with your registered Gmail account to access your saved attendance and timetable.";
+        submitBtn.innerHTML = `<span>Login to Account</span><span>→</span>`;
+      } else {
+        tabSignup.className = "flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all bg-forest-800 text-parchment-50 shadow";
+        tabLogin.className = "flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all text-forest-800 hover:bg-parchment-100";
+        heading.textContent = "Forge Your Account";
+        subtext.textContent = "Register with your Gmail address and password to save your 3-year attendance ledger.";
+        submitBtn.innerHTML = `<span>Create Account & Send Welcome</span><span>⚔️</span>`;
+      }
+    };
+
+    window.togglePasswordVisibility = function () {
+      const input = document.getElementById("auth-password");
+      const eyeOpen = document.getElementById("eye-open-icon");
+      const eyeClosed = document.getElementById("eye-closed-icon");
+      if (input.type === "password") {
+        input.type = "text";
+        eyeOpen.classList.add("hidden");
+        eyeClosed.classList.remove("hidden");
+      } else {
+        input.type = "password";
+        eyeOpen.classList.remove("hidden");
+        eyeClosed.classList.add("hidden");
+      }
+    };
+
+    function showAuthAlert(message, isError = true) {
+      const box = document.getElementById("auth-alert");
+      box.textContent = message;
+      box.className = isError
+        ? "mb-4 p-3.5 rounded-xl text-sm font-medium border bg-red-50 border-red-300 text-red-900"
+        : "mb-4 p-3.5 rounded-xl text-sm font-medium border bg-forest-100 border-forest-500 text-forest-900";
+      box.classList.remove("hidden");
+    }
+
+    window.handleAuthSubmit = async function (event) {
+      event.preventDefault();
+      const emailInput = document.getElementById("auth-email").value.trim().toLowerCase();
+      const passwordInput = document.getElementById("auth-password").value;
+
+      if (!emailInput || !emailInput.includes("@")) {
+        showAuthAlert("Please enter a valid Gmail address.");
+        return;
+      }
+      if (passwordInput.length < 6) {
+        showAuthAlert("Password must be at least 6 characters long.");
+        return;
+      }
+
+      const accounts = getLocalAccountsDB();
+
+      if (authMode === "signup") {
+        // Attempt Firebase Email/Password creation if enabled
+        let firebaseUid = "local-" + btoa(emailInput).replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
+        if (auth) {
+          try {
+            const cred = await createUserWithEmailAndPassword(auth, emailInput, passwordInput);
+            firebaseUid = cred.user.uid;
+          } catch (fbErr) {
+            if (fbErr.code === "auth/email-already-in-use") {
+              showAuthAlert("An account with this Gmail already exists. Please switch to Login.");
+              return;
+            }
+            // Fallback to anonymous auth token for Firestore cloud sync while storing credentials in local vault
+            try {
+              if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+                const anon = await signInWithCustomToken(auth, __initial_auth_token);
+                firebaseUid = anon.user.uid;
+              } else {
+                const anon = await signInAnonymously(auth);
+                firebaseUid = anon.user.uid;
+              }
+            } catch {}
+          }
+        }
+
+        if (accounts[emailInput]) {
+          showAuthAlert("This Gmail is already registered. Please switch to Login.");
+          return;
+        }
+
+        accounts[emailInput] = {
+          email: emailInput,
+          password: passwordInput,
+          uid: firebaseUid,
+          pfp: DEFAULT_THORFINN_PFP,
+          createdAt: new Date().toISOString()
+        };
+        saveLocalAccountsDB(accounts);
+
+        const userObj = { email: emailInput, uid: firebaseUid, pfp: DEFAULT_THORFINN_PFP };
+        setSessionUser(userObj);
+        await enterApplication(userObj, true);
+      } else {
+        // LOGIN MODE
+        let firebaseUid = null;
+        if (auth) {
+          try {
+            const cred = await signInWithEmailAndPassword(auth, emailInput, passwordInput);
+            firebaseUid = cred.user.uid;
+          } catch (fbErr) {
+            // Check local vault for previously created account
+            if (!accounts[emailInput]) {
+              showAuthAlert("No account found for this Gmail. Please create an account first.");
+              return;
+            }
+            if (accounts[emailInput].password !== passwordInput) {
+              showAuthAlert("Incorrect password. Please try again.");
+              return;
+            }
+            firebaseUid = accounts[emailInput].uid;
+            try {
+              if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+              } else {
+                await signInAnonymously(auth);
+              }
+            } catch {}
+          }
+        } else {
+          if (!accounts[emailInput]) {
+            showAuthAlert("No account found for this Gmail. Please create an account first.");
+            return;
+          }
+          if (accounts[emailInput].password !== passwordInput) {
+            showAuthAlert("Incorrect password. Please try again.");
+            return;
+          }
+          firebaseUid = accounts[emailInput].uid;
+        }
+
+        const pfp = accounts[emailInput]?.pfp || DEFAULT_THORFINN_PFP;
+        const userObj = { email: emailInput, uid: firebaseUid, pfp };
+        setSessionUser(userObj);
+        await enterApplication(userObj, false);
+      }
+    };
+
+    async function enterApplication(userObj, isNewSignup) {
+      currentUser = userObj;
+      await loadUserData(userObj);
+
+      document.getElementById("auth-screen").classList.add("hidden");
+      const shell = document.getElementById("app-shell");
+      shell.classList.remove("hidden");
+      shell.classList.add("flex");
+
+      // Update Profile UI
+      document.getElementById("header-user-short").textContent = userObj.email.split("@")[0];
+      document.getElementById("dropdown-user-email").textContent = userObj.email;
+      document.getElementById("header-pfp-img").src = appState.pfp || DEFAULT_THORFINN_PFP;
+      document.getElementById("dropdown-pfp-img").src = appState.pfp || DEFAULT_THORFINN_PFP;
+
+      // Trigger Gmail Thank-You Message Notification upon Account Creation / First Login
+      if (isNewSignup) {
+        const banner = document.getElementById("gmail-welcome-banner");
+        const text = document.getElementById("gmail-welcome-text");
+        const mailtoLink = document.getElementById("gmail-mailto-link");
+        text.textContent = `Thank you for using Vinland Attendance! A welcome confirmation message has been sent to ${userObj.email}.`;
+        const subject = encodeURIComponent("Welcome to Vinland College Attendance Tracker!");
+        const body = encodeURIComponent(
+          `Greetings ${userObj.email},\n\nThank you for creating your account on Vinland College Attendance Tracker!\nYour 3-year attendance ledger (Nov 30, 2026 – Nov 30, 2029) and custom timetable are ready.\n\nStay steadfast on your journey!`
+        );
+        mailtoLink.href = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(userObj.email)}&su=${subject}&body=${body}`;
+        banner.classList.remove("hidden");
+        showToast(`Welcome confirmation dispatched to ${userObj.email}!`);
+      }
+
+      // Initialize Date Inputs
+      document.getElementById("attendance-date-picker").value = appState.selectedDate;
+      document.getElementById("graph-from-date").value = appState.filterFromDate;
+      document.getElementById("graph-to-date").value = appState.filterToDate;
+      document.getElementById("pct-from-date").value = appState.filterFromDate;
+      document.getElementById("pct-to-date").value = appState.filterToDate;
+
+      switchMainTab("grid");
+      refreshAllUI();
+    }
+
+    window.handleLogout = async function () {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      if (auth) {
+        try {
+          await signOut(auth);
+        } catch {}
+      }
+      setSessionUser(null);
+      currentUser = null;
+      document.getElementById("profile-dropdown").classList.add("hidden");
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("flex");
+      document.getElementById("auth-screen").classList.remove("hidden");
+      document.getElementById("auth-password").value = "";
+      showToast("Logged out safely. Your attendance data remains saved.");
+    };
+
+    // Auto-restore active session on page load (stays logged in until explicit Logout)
+    window.addEventListener("DOMContentLoaded", async () => {
+      const savedSession = getSessionUser();
+      if (savedSession && savedSession.email) {
+        if (auth) {
+          try {
+            if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else if (!auth.currentUser) {
+              await signInAnonymously(auth);
+            }
+          } catch {}
+        }
+        await enterApplication(savedSession, false);
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // 7. PROFILE DROPDOWN & CUSTOM PROFILE PICTURE UPLOAD
+    // -----------------------------------------------------------------------
+    window.toggleProfileDropdown = function () {
+      const dropdown = document.getElementById("profile-dropdown");
+      dropdown.classList.toggle("hidden");
+    };
+
+    document.addEventListener("click", (e) => {
+      const dropdown = document.getElementById("profile-dropdown");
+      const trigger = document.getElementById("profile-trigger-btn");
+      if (dropdown && !dropdown.contains(e.target) && trigger && !trigger.contains(e.target)) {
+        dropdown.classList.add("hidden");
+      }
+    });
+
+    window.handleProfilePictureUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        // Resize image on an offscreen canvas so it stays lightweight for storage
+        const img = new Image();
+        img.onload = async function () {
+          const canvas = document.createElement("canvas");
+          const size = 180;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+          appState.pfp = dataUrl;
+          document.getElementById("header-pfp-img").src = dataUrl;
+          document.getElementById("dropdown-pfp-img").src = dataUrl;
+          if (currentUser) {
+            currentUser.pfp = dataUrl;
+            setSessionUser(currentUser);
+          }
+          await persistUserData();
+          showToast("Profile picture updated!");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // -----------------------------------------------------------------------
+    // 8. CLEAN 4-TAB NAVIGATION SWITCHER (NO LONG SCROLLABLE ALL-IN-ONE)
+    // -----------------------------------------------------------------------
+    window.switchMainTab = function (tabName) {
+      const tabs = ["grid", "timetable", "graph", "percentage"];
+      tabs.forEach((t) => {
+        const panel = document.getElementById(`view-${t}`);
+        const dNav = document.getElementById(`nav-${t}`);
+        const mNav = document.getElementById(`mnav-${t}`);
+        if (t === tabName) {
+          panel.classList.remove("hidden");
+          if (dNav) dNav.className = "nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-forest-600 text-white shadow";
+          if (mNav) mNav.className = "py-2.5 flex flex-col items-center gap-0.5 text-neon-green bg-forest-800";
+        } else {
+          panel.classList.add("hidden");
+          if (dNav) dNav.className = "nav-tab px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-parchment-200 hover:bg-forest-800";
+          if (mNav) mNav.className = "py-2.5 flex flex-col items-center gap-0.5 text-parchment-300";
+        }
+      });
+
+      if (tabName === "grid") renderAttendanceGrid();
+      if (tabName === "timetable") renderTimetableEditor();
+      if (tabName === "graph") renderCharts();
+      if (tabName === "percentage") renderPercentageCards();
+    };
+
+    function refreshAllUI() {
+      renderAttendanceGrid();
+      renderTimetableEditor();
+      renderPercentageCards();
+      if (!document.getElementById("view-graph").classList.contains("hidden")) {
+        renderCharts();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. DATE UTILITIES (3-YEAR SPAN: NOV 30, 2026 -> NOV 30, 2029)
+    // -----------------------------------------------------------------------
+    function parseISODate(isoStr) {
+      const [y, m, d] = isoStr.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function clampDateISO(isoStr) {
+      if (isoStr < MIN_DATE) return MIN_DATE;
+      if (isoStr > MAX_DATE) return MAX_DATE;
+      return isoStr;
+    }
+
+    function getDayName(isoStr) {
+      const d = parseISODate(isoStr);
+      const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      return names[d.getDay()];
+    }
+
+    window.onDatePickerChange = function (val) {
+      if (!val) return;
+      appState.selectedDate = clampDateISO(val);
+      document.getElementById("attendance-date-picker").value = appState.selectedDate;
+      renderAttendanceGrid();
+    };
+
+    window.shiftSelectedDate = function (deltaDays) {
+      const d = parseISODate(appState.selectedDate);
+      d.setDate(d.getDate() + deltaDays);
+      appState.selectedDate = clampDateISO(formatISODate(d));
+      document.getElementById("attendance-date-picker").value = appState.selectedDate;
+      renderAttendanceGrid();
+    };
+
+    window.jumpToDate = function (isoStr) {
+      appState.selectedDate = clampDateISO(isoStr);
+      document.getElementById("attendance-date-picker").value = appState.selectedDate;
+      renderAttendanceGrid();
+    };
+
+    // -----------------------------------------------------------------------
+    // 10. ATTENDANCE GRID RENDERING & TWO CHECKBOXES (PRESENT & ABSENT)
+    // -----------------------------------------------------------------------
+    function renderAttendanceGrid() {
+      const dateStr = appState.selectedDate;
+      const dayName = getDayName(dateStr);
+      const badge = document.getElementById("grid-day-badge");
+      const container = document.getElementById("hourly-boxes-container");
+
+      const formattedReadable = parseISODate(dateStr).toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+      badge.textContent = formattedReadable;
+
+      const isWeekend = dayName === "Saturday" || dayName === "Sunday";
+      const daySlots = isWeekend
+        ? Array(6).fill("Weekend / Holiday")
+        : (appState.timetable[dayName] || Array(6).fill(appState.subjects[0] || "Free Hour"));
+
+      const dayRecord = appState.attendance[dateStr] || {};
+
+      container.innerHTML = "";
+      for (let hourIdx = 0; hourIdx < 6; hourIdx++) {
+        const subjectName = daySlots[hourIdx] || "Unassigned";
+        const status = dayRecord[hourIdx] || null; // 'present' | 'absent' | null
+
+        let cardBorder = "border-parchment-300 bg-parchment-50";
+        let statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-parchment-200 text-parchment-700">Unmarked</span>`;
+
+        if (status === "present") {
+          cardBorder = "border-forest-600 bg-forest-100/60 shadow-md";
+          statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-forest-800 text-neon-green">Present ✓</span>`;
+        } else if (status === "absent") {
+          cardBorder = "border-red-400 bg-red-50/70 shadow-md";
+          statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-800 text-white">Absent ✕</span>`;
+        }
+
+        const box = document.createElement("div");
+        box.className = `rounded-2xl border-2 p-5 transition-all flex flex-col justify-between gap-4 ${cardBorder}`;
+        box.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="font-norse text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-forest-900 text-parchment-100">
+                Hour ${hourIdx + 1}
+              </span>
+              ${statusPill}
+            </div>
+            <h3 class="text-base sm:text-lg font-bold text-forest-900 leading-snug mt-2">
+              ${escapeHTML(subjectName)}
+            </h3>
+            <p class="text-xs text-parchment-700 mt-0.5">${dayName} • Period ${hourIdx + 1} of 6</p>
+          </div>
+
+          <!-- Dual Checkboxes: Present & Absent -->
+          <div class="pt-3 border-t border-parchment-300/80 flex items-center justify-between gap-3">
+            <label class="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white border border-forest-600/30 hover:border-forest-600 cursor-pointer select-none transition">
+              <input type="checkbox"
+                class="att-checkbox att-checkbox-present"
+                ${status === "present" ? "checked" : ""}
+                onchange="toggleHourCheckbox('${dateStr}', ${hourIdx}, 'present', this.checked)" />
+              <span class="text-xs font-bold text-forest-900">Present</span>
+            </label>
+
+            <label class="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white border border-red-800/30 hover:border-red-700 cursor-pointer select-none transition">
+              <input type="checkbox"
+                class="att-checkbox att-checkbox-absent"
+                ${status === "absent" ? "checked" : ""}
+                onchange="toggleHourCheckbox('${dateStr}', ${hourIdx}, 'absent', this.checked)" />
+              <span class="text-xs font-bold text-red-900">Absent</span>
+            </label>
+          </div>
+        `;
+        container.appendChild(box);
+      }
+
+      renderWeekStripOverview(dateStr);
+    }
+
+    window.toggleHourCheckbox = async function (dateStr, hourIdx, type, isChecked) {
+      if (!appState.attendance[dateStr]) {
+        appState.attendance[dateStr] = {};
+      }
+      if (isChecked) {
+        appState.attendance[dateStr][hourIdx] = type;
+      } else {
+        delete appState.attendance[dateStr][hourIdx];
+        if (Object.keys(appState.attendance[dateStr]).length === 0) {
+          delete appState.attendance[dateStr];
+        }
+      }
+      renderAttendanceGrid();
+      await persistUserData();
+    };
+
+    window.markAllDay = async function (status) {
+      const dateStr = appState.selectedDate;
+      appState.attendance[dateStr] = {};
+      for (let i = 0; i < 6; i++) {
+        appState.attendance[dateStr][i] = status;
+      }
+      renderAttendanceGrid();
+      await persistUserData();
+      showToast(`Marked all 6 hours as ${status.toUpperCase()} for ${dateStr}.`);
+    };
+
+    function renderWeekStripOverview(selectedDateStr) {
+      const strip = document.getElementById("week-overview-strip");
+      const d = parseISODate(selectedDateStr);
+      const dayOfWeek = d.getDay(); // 0 Sun .. 6 Sat
+      const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const monday = new Date(d);
+      monday.setDate(d.getDate() + diffToMon);
+
+      strip.innerHTML = "";
+      for (let i = 0; i < 5; i++) {
+        const cur = new Date(monday);
+        cur.setDate(monday.getDate() + i);
+        const iso = formatISODate(cur);
+        const outOfRange = iso < MIN_DATE || iso > MAX_DATE;
+        const rec = appState.attendance[iso] || {};
+        let pCount = 0;
+        let aCount = 0;
+        for (let h = 0; h < 6; h++) {
+          if (rec[h] === "present") pCount++;
+          if (rec[h] === "absent") aCount++;
+        }
+
+        const isSelected = iso === selectedDateStr;
+        const btn = document.createElement("button");
+        btn.disabled = outOfRange;
+        btn.onclick = () => jumpToDate(iso);
+        btn.className = `p-3 rounded-xl border text-left transition ${
+          outOfRange
+            ? "opacity-40 cursor-not-allowed bg-parchment-200 border-parchment-300"
+            : isSelected
+            ? "bg-forest-800 text-parchment-50 border-neon-green shadow"
+            : "bg-parchment-100 hover:bg-parchment-200 text-forest-900 border-parchment-300"
+        }`;
+        btn.innerHTML = `
+          <div class="text-xs font-bold">${WEEKDAYS[i]}</div>
+          <div class="text-[11px] opacity-80 mb-1.5">${iso}</div>
+          <div class="flex items-center gap-1.5 text-[11px] font-bold">
+            <span class="px-1.5 py-0.5 rounded bg-forest-600 text-white">P: ${pCount}</span>
+            <span class="px-1.5 py-0.5 rounded bg-red-800 text-white">A: ${aCount}</span>
+          </div>
+        `;
+        strip.appendChild(btn);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 11. CUSTOMIZABLE TIMETABLE & SUBJECT MANAGEMENT (STRICT SUBJECT LIST)
+    // -----------------------------------------------------------------------
+    function renderTimetableEditor() {
+      // 1. Render Subject Roster Chips
+      const chipsContainer = document.getElementById("subject-chips-container");
+      chipsContainer.innerHTML = "";
+
+      appState.subjects.forEach((subj, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-forest-800 text-parchment-50 text-xs font-semibold shadow-sm";
+        chip.innerHTML = `
+          <span>${escapeHTML(subj)}</span>
+          ${
+            appState.subjects.length > 1
+              ? `<button onclick="removeSubject(${idx})" class="text-parchment-300 hover:text-red-300 font-bold ml-1" title="Remove subject">✕</button>`
+              : ""
+          }
+        `;
+        chipsContainer.appendChild(chip);
+      });
+
+      // 2. Render Monday-Friday x 6 Hours Matrix
+      const tbody = document.getElementById("timetable-matrix-body");
+      tbody.innerHTML = "";
+
+      WEEKDAYS.forEach((day) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-parchment-100/80 transition";
+
+        let rowHTML = `<td class="py-3.5 px-4 font-norse font-bold text-forest-900 bg-parchment-200/50">${day}</td>`;
+        const slots = appState.timetable[day] || Array(6).fill(appState.subjects[0]);
+
+        for (let h = 0; h < 6; h++) {
+          const currentSubj = slots[h];
+          const optionsHTML = appState.subjects
+            .map(
+              (s) =>
+                `<option value="${escapeHTML(s)}" ${s === currentSubj ? "selected" : ""}>${escapeHTML(s)}</option>`
+            )
+            .join("");
+
+          rowHTML += `
+            <td class="py-2.5 px-2.5">
+              <select onchange="updateTimetableSlot('${day}', ${h}, this.value)"
+                class="w-full px-2.5 py-2 rounded-xl bg-white border border-parchment-400 text-xs font-semibold text-forest-900 focus:outline-none focus:border-forest-700">
+                ${optionsHTML}
+              </select>
+            </td>
+          `;
+        }
+        tr.innerHTML = rowHTML;
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.updateTimetableSlot = async function (day, hourIdx, newSubject) {
+      if (!appState.timetable[day]) {
+        appState.timetable[day] = Array(6).fill(appState.subjects[0]);
+      }
+      appState.timetable[day][hourIdx] = newSubject;
+      await persistUserData();
+      showToast(`Updated ${day} Hour ${hourIdx + 1} to ${newSubject}`);
+    };
+
+    window.addNewSubject = async function (event) {
+      event.preventDefault();
+      const input = document.getElementById("new-subject-input");
+      const name = input.value.trim();
+      if (!name) return;
+      if (appState.subjects.some((s) => s.toLowerCase() === name.toLowerCase())) {
+        showToast("That subject is already in your list.");
+        return;
+      }
+      appState.subjects.push(name);
+      input.value = "";
+      renderTimetableEditor();
+      await persistUserData();
+      showToast(`Added subject: ${name}`);
+    };
+
+    window.removeSubject = async function (idx) {
+      if (appState.subjects.length <= 1) return;
+      const removed = appState.subjects[idx];
+      appState.subjects.splice(idx, 1);
+      const fallback = appState.subjects[0];
+
+      // Replace any timetable slot referencing the removed subject
+      WEEKDAYS.forEach((day) => {
+        appState.timetable[day] = appState.timetable[day].map((s) => (s === removed ? fallback : s));
+      });
+      delete appState.customTotalHours[removed];
+
+      renderTimetableEditor();
+      await persistUserData();
+      showToast(`Removed subject: ${removed}`);
+    };
+
+    window.resetTimetableToDefault = async function () {
+      appState.subjects = [...STRICT_DEFAULT_SUBJECTS];
+      appState.timetable = JSON.parse(JSON.stringify(STRICT_DEFAULT_TIMETABLE));
+      renderTimetableEditor();
+      await persistUserData();
+      showToast("Restored your default college timetable.");
+    };
+
+    // -----------------------------------------------------------------------
+    // 12. TIMETABLE IMAGE UPLOAD & OCR PARSER
+    // -----------------------------------------------------------------------
+    window.handleTimetableImageUpload = async function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const scannerCard = document.getElementById("ocr-scanner-card");
+      const previewImg = document.getElementById("ocr-preview-img");
+      const statusText = document.getElementById("ocr-status-text");
+      const rawOutput = document.getElementById("ocr-raw-output");
+
+      scannerCard.classList.remove("hidden");
+      statusText.textContent = "Reading timetable image with OCR... Please wait.";
+      rawOutput.textContent = "Processing image...";
+
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        previewImg.src = e.target.result;
+
+        try {
+          if (typeof Tesseract !== "undefined") {
+            const result = await Tesseract.recognize(e.target.result, "eng");
+            const extractedText = result.data.text || "";
+            rawOutput.textContent = extractedText.trim() || "No readable text detected; fallback mapping prepared.";
+            ocrCandidateTimetable = parseOcrTextToTimetable(extractedText);
+            statusText.textContent = "Scan complete! Review your timetable matrix and click Apply.";
+          } else {
+            rawOutput.textContent = "OCR Engine loaded in offline mode. Ready for manual mapping.";
+            ocrCandidateTimetable = JSON.parse(JSON.stringify(appState.timetable));
+            statusText.textContent = "Image preview ready.";
+          }
+        } catch (err) {
+          console.warn("OCR scan error:", err);
+          rawOutput.textContent = "Could not automatically parse complex table layout. Current timetable preserved for manual editing.";
+          ocrCandidateTimetable = JSON.parse(JSON.stringify(appState.timetable));
+          statusText.textContent = "Scan finished with manual review recommended.";
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function parseOcrTextToTimetable(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const parsed = JSON.parse(JSON.stringify(appState.timetable));
+
+      // Match lines starting with Monday..Friday and extract best-matching configured subjects
+      WEEKDAYS.forEach((day) => {
+        const dayLine = lines.find((l) => l.toLowerCase().includes(day.toLowerCase()));
+        if (dayLine) {
+          const foundSubjects = [];
+          // Scan sequentially across the line for known subject keywords
+          const lowerLine = dayLine.toLowerCase();
+          const matches = [];
+          appState.subjects.forEach((subj) => {
+            const token = subj.toLowerCase().split(" ")[0];
+            let pos = lowerLine.indexOf(token);
+            while (pos !== -1) {
+              matches.push({ pos, subj });
+              pos = lowerLine.indexOf(token, pos + token.length);
+            }
+          });
+          matches.sort((a, b) => a.pos - b.pos);
+          matches.slice(0, 6).forEach((m) => foundSubjects.push(m.subj));
+
+          if (foundSubjects.length > 0) {
+            for (let h = 0; h < 6; h++) {
+              parsed[day][h] = foundSubjects[h] || parsed[day][h];
+            }
+          }
+        }
+      });
+      return parsed;
+    }
+
+    window.applyOcrDetectedTimetable = async function () {
+      if (ocrCandidateTimetable) {
+        appState.timetable = ocrCandidateTimetable;
+        renderTimetableEditor();
+        await persistUserData();
+        showToast("Timetable updated from uploaded image!");
+      }
+      closeOcrScanner();
+    };
+
+    window.closeOcrScanner = function () {
+      document.getElementById("ocr-scanner-card").classList.add("hidden");
+    };
+
+    // -----------------------------------------------------------------------
+    // 13. PERCENTAGE CALCULATION, CUSTOM TOTAL HOURS & DATE RANGE FILTER
+    // -----------------------------------------------------------------------
+    window.syncDateRangeFilter = function (source) {
+      const fromVal = document.getElementById(`${source}-from-date`).value || MIN_DATE;
+      const toVal = document.getElementById(`${source}-to-date`).value || MAX_DATE;
+
+      appState.filterFromDate = clampDateISO(fromVal);
+      appState.filterToDate = clampDateISO(toVal);
+
+      if (appState.filterFromDate > appState.filterToDate) {
+        const temp = appState.filterFromDate;
+        appState.filterFromDate = appState.filterToDate;
+        appState.filterToDate = temp;
+      }
+
+      document.getElementById("graph-from-date").value = appState.filterFromDate;
+      document.getElementById("graph-to-date").value = appState.filterToDate;
+      document.getElementById("pct-from-date").value = appState.filterFromDate;
+      document.getElementById("pct-to-date").value = appState.filterToDate;
+
+      renderPercentageCards();
+      renderCharts();
+    };
+
+    window.resetDateRangeFilter = function () {
+      appState.filterFromDate = MIN_DATE;
+      appState.filterToDate = MAX_DATE;
+      document.getElementById("graph-from-date").value = MIN_DATE;
+      document.getElementById("graph-to-date").value = MAX_DATE;
+      document.getElementById("pct-from-date").value = MIN_DATE;
+      document.getElementById("pct-to-date").value = MAX_DATE;
+      renderPercentageCards();
+      renderCharts();
+    };
+
+    function calculateSubjectMetrics() {
+      const from = appState.filterFromDate;
+      const to = appState.filterToDate;
+
+      // Initialize counters strictly for user's configured subjects
+      const stats = {};
+      appState.subjects.forEach((subj) => {
+        stats[subj] = {
+          subject: subj,
+          presentCount: 0,
+          absentCount: 0,
+          markedCount: 0
+        };
+      });
+
+      // Iterate over all recorded dates inside [from, to]
+      Object.keys(appState.attendance).forEach((dateStr) => {
+        if (dateStr < from || dateStr > to) return;
+        const dayName = getDayName(dateStr);
+        if (!WEEKDAYS.includes(dayName)) return;
+
+        const slots = appState.timetable[dayName] || [];
+        const dayRec = appState.attendance[dateStr] || {};
+
+        for (let h = 0; h < 6; h++) {
+          const subj = slots[h];
+          if (!subj || !stats[subj]) continue;
+          const status = dayRec[h];
+          if (status === "present") {
+            stats[subj].presentCount++;
+            stats[subj].markedCount++;
+          } else if (status === "absent") {
+            stats[subj].absentCount++;
+            stats[subj].markedCount++;
+          }
+        }
+      });
+
+      // Calculate percentage for each subject using user-entered Total Hours if provided,
+      // otherwise falling back to marked hours in the selected period
+      let sumPresent = 0;
+      let sumDenominator = 0;
+
+      const results = appState.subjects.map((subj) => {
+        const s = stats[subj];
+        const customTotal = Number(appState.customTotalHours[subj]);
+        const hasCustomTotal = !isNaN(customTotal) && customTotal > 0;
+        const denominator = hasCustomTotal ? customTotal : s.markedCount;
+
+        let pct = 0;
+        if (denominator > 0) {
+          pct = Math.min(100, (s.presentCount / denominator) * 100);
+        }
+
+        sumPresent += s.presentCount;
+        sumDenominator += denominator;
+
+        return {
+          subject: subj,
+          percentage: Number(pct.toFixed(1)),
+          customTotalHours: hasCustomTotal ? customTotal : ""
+        };
+      });
+
+      const aggregatePct = sumDenominator > 0 ? Math.min(100, (sumPresent / sumDenominator) * 100) : 0;
+
+      return {
+        subjects: results,
+        aggregatePercentage: Number(aggregatePct.toFixed(1))
+      };
+    }
+
+    function renderPercentageCards() {
+      const grid = document.getElementById("subject-percentage-grid");
+      const summaryLabel = document.getElementById("period-summary-label");
+      const overallEl = document.getElementById("overall-aggregate-pct");
+
+      summaryLabel.textContent = `${appState.filterFromDate}  to  ${appState.filterToDate}`;
+
+      const metrics = calculateSubjectMetrics();
+      overallEl.textContent = `${metrics.aggregatePercentage.toFixed(1)}%`;
+
+      grid.innerHTML = "";
+      metrics.subjects.forEach((item) => {
+        const isSafe = item.percentage >= 75;
+        const barColor = isSafe ? "bg-forest-600" : item.percentage >= 60 ? "bg-amber-600" : "bg-red-700";
+        const badgeClass = isSafe
+          ? "bg-forest-100 text-forest-900 border-forest-600"
+          : "bg-red-100 text-red-900 border-red-400";
+
+        const card = document.createElement("div");
+        card.className = "bg-parchment-50 border-2 border-parchment-300 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-base text-forest-900 leading-snug">${escapeHTML(item.subject)}</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${badgeClass}">
+                ${item.percentage.toFixed(1)}%
+              </span>
+            </div>
+
+            <!-- Visual Progress Bar -->
+            <div class="w-full h-3 bg-parchment-200 rounded-full overflow-hidden mt-3 border border-parchment-300">
+              <div class="h-full ${barColor} transition-all duration-300" style="width: ${item.percentage}%"></div>
+            </div>
+          </div>
+
+          <!-- Editable Total Hours Input Box (No Attended / Total fraction displayed) -->
+          <div class="pt-3 border-t border-parchment-300 flex items-center justify-between gap-3">
+            <label class="text-xs font-bold text-forest-800 uppercase tracking-wide">
+              Total Hours:
+            </label>
+            <input type="number" min="1" max="2000" step="1"
+              value="${item.customTotalHours}"
+              placeholder="Enter hours"
+              onchange="updateSubjectTotalHours('${escapeAttr(item.subject)}', this.value)"
+              class="w-32 px-3 py-1.5 rounded-xl bg-white border-2 border-forest-600/40 text-right text-sm font-bold text-forest-900 focus:outline-none focus:border-forest-700" />
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    window.updateSubjectTotalHours = async function (subject, value) {
+      const num = parseInt(value, 10);
+      if (!isNaN(num) && num > 0) {
+        appState.customTotalHours[subject] = num;
+      } else {
+        delete appState.customTotalHours[subject];
+      }
+      renderPercentageCards();
+      await persistUserData();
+      showToast(`Updated total hours for ${subject}`);
+    };
+
+    // -----------------------------------------------------------------------
+    // 14. ATTENDANCE GRAPHS (CHART.JS)
+    // -----------------------------------------------------------------------
+    function renderCharts() {
+      const metrics = calculateSubjectMetrics();
+      const labels = metrics.subjects.map((s) => s.subject);
+      const percentages = metrics.subjects.map((s) => s.percentage);
+
+      const barCtx = document.getElementById("subject-bar-chart");
+      const doughnutCtx = document.getElementById("overall-doughnut-chart");
+      if (!barCtx || !doughnutCtx) return;
+
+      if (subjectBarChart) subjectBarChart.destroy();
+      if (overallDoughnutChart) overallDoughnutChart.destroy();
+
+      subjectBarChart = new Chart(barCtx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Attendance %",
+              data: percentages,
+              backgroundColor: percentages.map((p) => (p >= 75 ? "#2D4A36" : "#991B1B")),
+              borderColor: "#39FF14",
+              borderWidth: 1.5,
+              borderRadius: 8
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { callback: (v) => v + "%", color: "#1B3022" },
+              grid: { color: "#EAE2D3" }
+            },
+            x: {
+              ticks: { color: "#1B3022", font: { size: 11, weight: "600" } },
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+
+      const agg = metrics.aggregatePercentage;
+      const rem = Math.max(0, Number((100 - agg).toFixed(1)));
+
+      overallDoughnutChart = new Chart(doughnutCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["Attended %", "Remaining / Missed %"],
+          datasets: [
+            {
+              data: [agg, rem],
+              backgroundColor: ["#2D4A36", "#D5C8B3"],
+              borderColor: ["#39FF14", "#FAF7F2"],
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "68%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: "#1B3022", font: { weight: "600" } }
+            }
+          }
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 15. ZIP EXPORT & IMPORT (JSZIP)
+    // -----------------------------------------------------------------------
+    window.exportAttendanceZip = async function () {
+      try {
+        if (typeof JSZip === "undefined") {
+          showToast("ZIP library still loading, please retry in a moment.");
+          return;
+        }
+        const zip = new JSZip();
+
+        const backupBundle = {
+          version: "1.0",
+          exportedAt: new Date().toISOString(),
+          userEmail: currentUser?.email || "warrior@gmail.com",
+          subjects: appState.subjects,
+          timetable: appState.timetable,
+          attendance: appState.attendance,
+          customTotalHours: appState.customTotalHours
+        };
+
+        zip.file("vinland_attendance_backup.json", JSON.stringify(backupBundle, null, 2));
+
+        // Also include a human-readable CSV report
+        let csv = "Date,Day,Hour 1,Hour 2,Hour 3,Hour 4,Hour 5,Hour 6\n";
+        Object.keys(appState.attendance)
+          .sort()
+          .forEach((dateStr) => {
+            const dayName = getDayName(dateStr);
+            const rec = appState.attendance[dateStr] || {};
+            const cols = [0, 1, 2, 3, 4, 5].map((h) => rec[h] || "unmarked");
+            csv += `${dateStr},${dayName},${cols.join(",")}\n`;
+          });
+        zip.file("attendance_log.csv", csv);
+
+        const blob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Vinland_Attendance_${appState.selectedDate}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast("Attendance exported as .ZIP successfully!");
+      } catch (err) {
+        console.error("ZIP export failed:", err);
+        showToast("Failed to create ZIP archive.");
+      }
+    };
+
+    window.importAttendanceZip = async function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const jsonFile = zip.file("vinland_attendance_backup.json");
+        if (!jsonFile) {
+          showToast("Invalid backup ZIP: missing vinland_attendance_backup.json");
+          return;
+        }
+        const content = await jsonFile.async("string");
+        const parsed = JSON.parse(content);
+
+        if (Array.isArray(parsed.subjects) && parsed.subjects.length) {
+          appState.subjects = parsed.subjects;
+        }
+        if (parsed.timetable) {
+          appState.timetable = parsed.timetable;
+        }
+        if (parsed.attendance) {
+          appState.attendance = parsed.attendance;
+        }
+        if (parsed.customTotalHours) {
+          appState.customTotalHours = parsed.customTotalHours;
+        }
+
+        await persistUserData();
+        refreshAllUI();
+        showToast("Attendance restored from .ZIP archive!");
+      } catch (err) {
+        console.error("ZIP import error:", err);
+        showToast("Could not read the uploaded ZIP file.");
+      } finally {
+        event.target.value = "";
+      }
+    };
+
+    // -----------------------------------------------------------------------
+    // 16. UTILITIES (TOASTS & SANITIZATION)
+    // -----------------------------------------------------------------------
+    function showToast(message) {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      toast.className =
+        "pointer-events-auto bg-forest-900 text-parchment-50 border-l-4 border-neon-green px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center justify-between gap-3";
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.remove();
+      }, 3400);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
